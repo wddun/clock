@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clock</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background-color: #0a0a0a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+            cursor: none;
+        }
+
+        .clock {
+            color: #fafafa;
+            font-size: clamp(4rem, 18vw, 14rem);
+            font-weight: 400;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+            user-select: none;
+            display: flex;
+            align-items: baseline;
+            line-height: 1;
+        }
+
+        .clock-display {
+            display: flex;
+            align-items: baseline;
+            line-height: inherit;
+        }
+
+        .time {
+            line-height: inherit;
+        }
+
+        .seconds-wrapper {
+            display: inline-flex;
+            opacity: 0.5;
+            font-weight: 500;
+        }
+
+        .digit-column {
+            position: relative;
+            display: inline-block;
+            overflow: visible;
+            text-align: center;
+        }
+
+        .digit-column .placeholder {
+            visibility: hidden;
+            display: inline-block;
+        }
+
+        .digit-mask {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .digit-mask span {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            top: 0;
+            display: block;
+            text-align: center;
+            backface-visibility: hidden;
+            line-height: 1;
+        }
+
+        .slide-enter {
+            animation: slideIn 0.4s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+        }
+
+        .slide-exit {
+            animation: slideOut 0.4s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(0); }
+        }
+
+        @keyframes slideOut {
+            from { transform: translateY(0); }
+            to { transform: translateY(100%); }
+        }
+
+        .period {
+            font-size: 0.35em;
+            opacity: 0.6;
+            margin-left: 0.3em;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="clock">
+        <div class="clock-display">
+            <span class="time"></span>
+            <div class="seconds-wrapper">
+                <div class="digit-column" id="sec-tens">
+                    <span class="placeholder">0</span>
+                    <div class="digit-mask"><span>0</span></div>
+                </div>
+                <div class="digit-column" id="sec-units">
+                    <span class="placeholder">0</span>
+                    <div class="digit-mask"><span>0</span></div>
+                </div>
+            </div>
+            <span class="period"></span>
+        </div>
+    </div>
+
+    <script>
+        let prevTens = null;
+        let prevUnits = null;
+
+        function updateDigit(columnId, newDigit) {
+            const column = document.getElementById(columnId);
+            const mask = column.querySelector('.digit-mask');
+            const currentSpan = mask.querySelector('span:last-child');
+
+            if (currentSpan.textContent === newDigit) return;
+
+            const newSpan = document.createElement('span');
+            newSpan.textContent = newDigit;
+            newSpan.classList.add('slide-enter');
+
+            currentSpan.classList.remove('slide-enter');
+            currentSpan.classList.add('slide-exit');
+
+            mask.appendChild(newSpan);
+
+            setTimeout(() => {
+                if (currentSpan.parentNode === mask) {
+                    mask.removeChild(currentSpan);
+                }
+            }, 400);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            let hours = now.getHours();
+            const period = hours >= 12 ? 'PM' : 'AM';
+
+            hours = hours % 12 || 12;
+
+            const hoursStr = hours.toString();
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const secondsStr = now.getSeconds().toString().padStart(2, '0');
+
+            const tens = secondsStr[0];
+            const units = secondsStr[1];
+
+            document.querySelector('.time').textContent = `${hoursStr}:${minutes}:`;
+
+            if (prevTens === null) {
+                document.querySelector('#sec-tens .digit-mask span').textContent = tens;
+                document.querySelector('#sec-units .digit-mask span').textContent = units;
+            } else {
+                updateDigit('sec-tens', tens);
+                updateDigit('sec-units', units);
+            }
+
+            prevTens = tens;
+            prevUnits = units;
+
+            document.querySelector('.period').textContent = ` ${period}`;
+        }
+
+        function tick() {
+            updateClock();
+            const now = new Date();
+            const delay = 1000 - now.getMilliseconds();
+            setTimeout(tick, delay);
+        }
+        tick();
+    </script>
+</body>
+
+</html>

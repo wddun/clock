@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clock</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background-color: #0a0a0a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        .clock {
+            color: #fafafa;
+            font-size: clamp(4rem, 18vw, 14rem);
+            font-weight: 400;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+            user-select: none;
+            display: flex;
+            align-items: baseline;
+            /* Ensure line-height consistency across text and blocks */
+            line-height: 1;
+        }
+
+        .clock-display,
+        .stopwatch-display {
+            display: flex;
+            align-items: baseline;
+            line-height: inherit;
+        }
+
+        .stopwatch-display {
+            display: none;
+            font-variant-numeric: tabular-nums;
+        }
+
+        body.stopwatch-mode .clock-display {
+            display: none;
+        }
+
+        body.stopwatch-mode .stopwatch-display {
+            display: flex;
+        }
+
+        .time {
+            /* Explicitly inherit line-height to match .clock */
+            line-height: inherit;
+        }
+
+        .seconds-wrapper {
+            display: inline-flex;
+            opacity: 0.5;
+            font-weight: 500;
+            /* No fixed height or overflow here, let content dictate */
+        }
+
+        /* Container for a single digit column */
+        .digit-column {
+            position: relative;
+            display: inline-block;
+            /* Visible overflow allows baseline to be determined by content (the placeholder) */
+            overflow: visible;
+            text-align: center;
+        }
+
+        /* Invisible placeholder acts as the structural strut to set width and baseline */
+        .digit-column .placeholder {
+            visibility: hidden;
+            display: inline-block;
+        }
+
+        /* The mask handles the clipping for the sliding animation */
+        .digit-mask {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* The actual numbers inside the mask */
+        .digit-mask span {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            /* Use slightly more than 100% height centering purely for safety, 
+               but top:0 with text-align center should match placeholder perfectly */
+            top: 0;
+            display: block;
+            text-align: center;
+            backface-visibility: hidden;
+            line-height: 1;
+            /* Match parent */
+        }
+
+        /* Animation classes */
+        .slide-enter {
+            animation: slideIn 0.4s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+        }
+
+        .slide-exit {
+            animation: slideOut 0.4s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(-100%);
+            }
+
+            to {
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideOut {
+            from {
+                transform: translateY(0);
+            }
+
+            to {
+                transform: translateY(100%);
+            }
+        }
+
+        .period {
+            font-size: 0.35em;
+            opacity: 0.6;
+            margin-left: 0.3em;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            display: flex;
+            gap: 1rem;
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        .controls.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .toggle {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: rgba(255, 255, 255, 0.5);
+            padding: 0.6rem 1rem;
+            border-radius: 0.5rem;
+            font-family: 'Roboto', sans-serif;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .toggle:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .toggle:disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+
+        body.stopwatch-mode #anim-toggle,
+        body.stopwatch-mode #format-toggle {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="clock">
+        <div class="clock-display">
+            <span class="time"></span>
+            <div class="seconds-wrapper">
+                <div class="digit-column" id="sec-tens">
+                    <span class="placeholder">0</span>
+                    <div class="digit-mask"><span>0</span></div>
+                </div>
+                <div class="digit-column" id="sec-units">
+                    <span class="placeholder">0</span>
+                    <div class="digit-mask"><span>0</span></div>
+                </div>
+            </div>
+            <span class="period"></span>
+        </div>
+        <div class="stopwatch-display" aria-live="polite">
+            <span id="stopwatch-time">00:00:00</span>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="toggle" id="mode-toggle">Stopwatch</button>
+        <button class="toggle" id="stopwatch-toggle">Start</button>
+        <button class="toggle" id="stopwatch-reset" disabled>Reset</button>
+        <button class="toggle" id="anim-toggle">Anim: On</button>
+        <button class="toggle" id="format-toggle">24H</button>
+    </div>
+
+    <script>
+        let is24Hour = false;
+        let isAnimated = true;
+        let isStopwatchMode = false;
+        // Keep track of previous digits
+        let prevTens = null;
+        let prevUnits = null;
+        // Stopwatch state
+        let stopwatchRunning = false;
+        let stopwatchStart = 0;
+        let stopwatchElapsed = 0;
+        let stopwatchRaf = null;
+
+        function updateDigit(columnId, newDigit) {
+            const column = document.getElementById(columnId);
+            const mask = column.querySelector('.digit-mask');
+            const currentSpan = mask.querySelector('span:last-child'); // The active digit
+
+            if (currentSpan.textContent === newDigit) return;
+
+            if (!isAnimated) {
+                // strict replacement without animation
+                currentSpan.textContent = newDigit;
+                return;
+            }
+
+            // Create new digit
+            const newSpan = document.createElement('span');
+            newSpan.textContent = newDigit;
+            newSpan.classList.add('slide-enter');
+
+            // Prepare old digit for exit
+            currentSpan.classList.remove('slide-enter');
+            currentSpan.classList.add('slide-exit');
+
+            // Append new
+            mask.appendChild(newSpan);
+
+            // Cleanup old span
+            setTimeout(() => {
+                if (currentSpan.parentNode === mask) {
+                    mask.removeChild(currentSpan);
+                }
+            }, 400);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            let hours = now.getHours();
+            const period = hours >= 12 ? 'PM' : 'AM';
+
+            if (!is24Hour) {
+                hours = hours % 12 || 12;
+            }
+
+            const hoursStr = is24Hour ? hours.toString().padStart(2, '0') : hours.toString();
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const secondsStr = now.getSeconds().toString().padStart(2, '0');
+
+            const tens = secondsStr[0];
+            const units = secondsStr[1];
+
+            document.querySelector('.time').textContent = `${hoursStr}:${minutes}:`;
+
+            // First run initialization
+            if (prevTens === null) {
+                document.querySelector('#sec-tens .digit-mask span').textContent = tens;
+                document.querySelector('#sec-units .digit-mask span').textContent = units;
+            } else {
+                updateDigit('sec-tens', tens);
+                updateDigit('sec-units', units);
+            }
+
+            prevTens = tens;
+            prevUnits = units;
+
+            document.querySelector('.period').textContent = is24Hour ? '' : ` ${period}`;
+        }
+
+        function formatStopwatch(ms) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            const centiseconds = Math.floor((ms % 1000) / 10);
+            return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}:${centiseconds
+                .toString()
+                .padStart(2, '0')}`;
+        }
+
+        function updateStopwatchDisplay() {
+            const display = document.getElementById('stopwatch-time');
+            display.textContent = formatStopwatch(stopwatchElapsed);
+        }
+
+        function stopwatchLoop(now) {
+            if (!stopwatchRunning) return;
+            stopwatchElapsed = now - stopwatchStart;
+            updateStopwatchDisplay();
+            stopwatchRaf = requestAnimationFrame(stopwatchLoop);
+        }
+
+        function startStopwatch() {
+            if (stopwatchRunning) return;
+            stopwatchRunning = true;
+            stopwatchStart = performance.now() - stopwatchElapsed;
+            stopwatchRaf = requestAnimationFrame(stopwatchLoop);
+        }
+
+        function pauseStopwatch() {
+            if (!stopwatchRunning) return;
+            stopwatchRunning = false;
+            if (stopwatchRaf) {
+                cancelAnimationFrame(stopwatchRaf);
+                stopwatchRaf = null;
+            }
+        }
+
+        function resetStopwatch() {
+            stopwatchElapsed = 0;
+            updateStopwatchDisplay();
+        }
+
+        function syncStopwatchButtons() {
+            const toggle = document.getElementById('stopwatch-toggle');
+            const reset = document.getElementById('stopwatch-reset');
+
+            if (!isStopwatchMode) {
+                toggle.style.display = 'none';
+                reset.style.display = 'none';
+                return;
+            }
+
+            toggle.style.display = 'inline-block';
+            reset.style.display = 'inline-block';
+
+            if (stopwatchRunning) {
+                toggle.textContent = 'Pause';
+                reset.disabled = true;
+            } else if (stopwatchElapsed > 0) {
+                toggle.textContent = 'Resume';
+                reset.disabled = false;
+            } else {
+                toggle.textContent = 'Start';
+                reset.disabled = true;
+            }
+        }
+
+        document.getElementById('format-toggle').addEventListener('click', (e) => {
+            is24Hour = !is24Hour;
+            e.target.textContent = is24Hour ? '12H' : '24H';
+            updateClock();
+        });
+
+        document.getElementById('anim-toggle').addEventListener('click', (e) => {
+            isAnimated = !isAnimated;
+            e.target.textContent = isAnimated ? 'Anim: On' : 'Anim: Off';
+        });
+
+        document.getElementById('mode-toggle').addEventListener('click', (e) => {
+            isStopwatchMode = !isStopwatchMode;
+            document.body.classList.toggle('stopwatch-mode', isStopwatchMode);
+            e.target.textContent = isStopwatchMode ? 'Clock' : 'Stopwatch';
+            syncStopwatchButtons();
+        });
+
+        document.getElementById('stopwatch-toggle').addEventListener('click', () => {
+            if (stopwatchRunning) {
+                pauseStopwatch();
+            } else {
+                startStopwatch();
+            }
+            syncStopwatchButtons();
+        });
+
+        document.getElementById('stopwatch-reset').addEventListener('click', () => {
+            resetStopwatch();
+            syncStopwatchButtons();
+        });
+
+        // Auto-hide controls
+        let hideTimeout;
+        const controls = document.querySelector('.controls');
+
+        function showControls() {
+            controls.classList.remove('hidden');
+            clearTimeout(hideTimeout);
+            hideTimeout = setTimeout(() => {
+                controls.classList.add('hidden');
+            }, 1000);
+        }
+
+        document.addEventListener('mousemove', showControls);
+        document.addEventListener('click', showControls);
+        showControls();
+
+        function tick() {
+            updateClock();
+            const now = new Date();
+            const delay = 1000 - now.getMilliseconds();
+            setTimeout(tick, delay);
+        }
+        tick();
+        syncStopwatchButtons();
+    </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015" integrity="sha512-ZpsOmlRQV6y907TI0dKBHq9Md29nnaEIPlkf84rnaERnq6zvWvPUqr2ft8M1aS28oN72PdrCzSjY4U6VaAw1EQ==" data-cf-beacon='{"version":"2024.11.0","token":"506fdf5232c2485fb69e0d14b5fef1a4","r":1,"server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+
+</html>
