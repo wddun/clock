@@ -23,7 +23,7 @@
         }
 
         body {
-            background-color: #0a0a0a;
+            background-color: #000000;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -33,7 +33,7 @@
         .clock {
             color: #fafafa;
             font-size: clamp(4rem, 18vw, 14rem);
-            font-weight: 400;
+            font-weight: 500;
             letter-spacing: -0.02em;
             font-variant-numeric: tabular-nums;
             user-select: none;
@@ -63,15 +63,15 @@
             display: flex;
         }
 
-        .time {
-            /* Explicitly inherit line-height to match .clock */
+        .digit-group {
+            display: inline-flex;
+            align-items: baseline;
             line-height: inherit;
         }
 
         .seconds-wrapper {
             display: inline-flex;
             opacity: 0.5;
-            font-weight: 500;
             /* No fixed height or overflow here, let content dictate */
         }
 
@@ -115,6 +115,19 @@
             /* Match parent */
         }
 
+        .digit-column.hide-leading-zero .digit-mask span {
+            opacity: 0;
+        }
+
+        .digit-column.hide-leading-zero {
+            width: 0;
+        }
+
+        .digit-column.hide-leading-zero .placeholder,
+        .digit-column.hide-leading-zero .digit-mask {
+            width: 0;
+        }
+
         /* Animation classes */
         .slide-enter {
             animation: slideIn 0.4s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
@@ -145,9 +158,20 @@
         }
 
         .period {
+            display: inline-flex;
+            align-items: baseline;
             font-size: 0.35em;
             opacity: 0.6;
             margin-left: 0.3em;
+        }
+
+        body.is-24h .period {
+            display: none;
+        }
+
+        .colon {
+            opacity: 0.6;
+            margin: 0 0.05em;
         }
 
         .controls {
@@ -197,8 +221,29 @@
 <body>
     <div class="clock">
         <div class="clock-display">
-            <span class="time"></span>
-            <div class="seconds-wrapper">
+            <div class="digit-group hours">
+                <div class="digit-column" id="hour-tens">
+                    <span class="placeholder">0</span>
+                    <div class="digit-mask"><span>0</span></div>
+                </div>
+                <div class="digit-column" id="hour-units">
+                    <span class="placeholder">0</span>
+                    <div class="digit-mask"><span>0</span></div>
+                </div>
+            </div>
+            <span class="colon">:</span>
+            <div class="digit-group minutes">
+                <div class="digit-column" id="min-tens">
+                    <span class="placeholder">0</span>
+                    <div class="digit-mask"><span>0</span></div>
+                </div>
+                <div class="digit-column" id="min-units">
+                    <span class="placeholder">0</span>
+                    <div class="digit-mask"><span>0</span></div>
+                </div>
+            </div>
+            <span class="colon">:</span>
+            <div class="digit-group seconds-wrapper">
                 <div class="digit-column" id="sec-tens">
                     <span class="placeholder">0</span>
                     <div class="digit-mask"><span>0</span></div>
@@ -208,7 +253,12 @@
                     <div class="digit-mask"><span>0</span></div>
                 </div>
             </div>
-            <span class="period"></span>
+            <div class="period">
+                <div class="digit-column" id="period-column">
+                    <span class="placeholder">AM</span>
+                    <div class="digit-mask"><span>AM</span></div>
+                </div>
+            </div>
         </div>
         <div class="stopwatch-display" aria-live="polite">
             <span id="stopwatch-time">00:00:00</span>
@@ -228,8 +278,7 @@
         let isAnimated = true;
         let isStopwatchMode = false;
         // Keep track of previous digits
-        let prevTens = null;
-        let prevUnits = null;
+        let prevDigits = null;
         // Stopwatch state
         let stopwatchRunning = false;
         let stopwatchStart = 0;
@@ -278,28 +327,51 @@
                 hours = hours % 12 || 12;
             }
 
-            const hoursStr = is24Hour ? hours.toString().padStart(2, '0') : hours.toString();
-            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const minutesStr = now.getMinutes().toString().padStart(2, '0');
             const secondsStr = now.getSeconds().toString().padStart(2, '0');
 
-            const tens = secondsStr[0];
-            const units = secondsStr[1];
+            const hoursStr = is24Hour ? hours.toString().padStart(2, '0') : hours.toString().padStart(2, '0');
 
-            document.querySelector('.time').textContent = `${hoursStr}:${minutes}:`;
+            const hTens = hoursStr[0];
+            const hUnits = hoursStr[1];
+            const mTens = minutesStr[0];
+            const mUnits = minutesStr[1];
+            const sTens = secondsStr[0];
+            const sUnits = secondsStr[1];
 
-            // First run initialization
-            if (prevTens === null) {
-                document.querySelector('#sec-tens .digit-mask span').textContent = tens;
-                document.querySelector('#sec-units .digit-mask span').textContent = units;
+            const hourTensColumn = document.getElementById('hour-tens');
+            if (!is24Hour && hours < 10) {
+                hourTensColumn.classList.add('hide-leading-zero');
             } else {
-                updateDigit('sec-tens', tens);
-                updateDigit('sec-units', units);
+                hourTensColumn.classList.remove('hide-leading-zero');
             }
 
-            prevTens = tens;
-            prevUnits = units;
+            // First run initialization
+            if (prevDigits === null) {
+                document.querySelector('#hour-tens .digit-mask span').textContent = hTens;
+                document.querySelector('#hour-units .digit-mask span').textContent = hUnits;
+                document.querySelector('#min-tens .digit-mask span').textContent = mTens;
+                document.querySelector('#min-units .digit-mask span').textContent = mUnits;
+                document.querySelector('#sec-tens .digit-mask span').textContent = sTens;
+                document.querySelector('#sec-units .digit-mask span').textContent = sUnits;
+            } else {
+                updateDigit('hour-tens', hTens);
+                updateDigit('hour-units', hUnits);
+                updateDigit('min-tens', mTens);
+                updateDigit('min-units', mUnits);
+                updateDigit('sec-tens', sTens);
+                updateDigit('sec-units', sUnits);
+            }
 
-            document.querySelector('.period').textContent = is24Hour ? '' : ` ${period}`;
+            prevDigits = { hTens, hUnits, mTens, mUnits, sTens, sUnits };
+
+            const periodText = is24Hour ? '' : period;
+            if (prevDigits === null) {
+                document.querySelector('#period-column .digit-mask span').textContent = periodText;
+            } else {
+                updateDigit('period-column', periodText);
+            }
+            document.body.classList.toggle('is-24h', is24Hour);
         }
 
         function formatStopwatch(ms) {
