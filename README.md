@@ -20,3 +20,7 @@ Open `index.html` in a browser, or serve the folder:
 ```bash
 python -m http.server 8000
 ```
+
+## Tests
+
+`node --test` (Node 22, no packages to install).
